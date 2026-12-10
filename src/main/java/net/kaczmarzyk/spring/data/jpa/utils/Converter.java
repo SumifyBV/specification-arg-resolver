@@ -1,5 +1,5 @@
 /**
- * Copyright 2014-2023 the original author or authors.
+ * Copyright 2014-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -114,6 +114,10 @@ public final class Converter {
 	}
 	
 	public <T> List<T> convert(List<String> values, Class<T> expectedClass) {
+        return convert(values,expectedClass,false);
+    }
+
+	public <T> List<T> convert(List<String> values, Class<T> expectedClass, boolean ignoreCase) {
 		if (expectedClass == String.class) {
 			return (List<T>) values;
 		}
@@ -121,7 +125,7 @@ public final class Converter {
 		List<T> result = new ArrayList<>();
 		for (String value : values) {
 			try {
-				result.add(convert(value, expectedClass));
+				result.add(convert(value, expectedClass, ignoreCase));
 			} catch (ValueRejectedException e) {
 				if (rejected == null) {
 					rejected = new ArrayList<>();
@@ -145,7 +149,7 @@ public final class Converter {
 		} else if (expectedClass.isAssignableFrom(Calendar.class)) {
 			return (T) convertToCalendar(value);
 		} else if (isAssignableFromAnyOf(expectedClass, Boolean.class, boolean.class)) {
-			return (T) convertToBoolean(value);
+			return (T) convertToBoolean(value, ignoreCase);
 		} else if (isAssignableFromAnyOf(expectedClass, Integer.class, int.class, Long.class, long.class)) {
 			return (T) convertToLong(value);
 		} else if (isAssignableFromAnyOf(expectedClass, float.class, Float.class)) {
@@ -244,10 +248,11 @@ public final class Converter {
 		}
 	}
 	
-	private Boolean convertToBoolean(String value) {
-		if ("true".equals(value)) {
+	private Boolean convertToBoolean(String value, boolean ignoreCase) {
+        var valueToParse = ignoreCase ? value.toLowerCase() : value;
+		if ("true".equals(valueToParse)) {
 			return true;
-		} else if ("false".equals(value)) {
+		} else if ("false".equals(valueToParse)) {
 			return false;
 		} else {
 			throw new ValueRejectedException(value, "unparseable boolean");

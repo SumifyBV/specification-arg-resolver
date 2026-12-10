@@ -1,5 +1,5 @@
 /**
- * Copyright 2014-2023 the original author or authors.
+ * Copyright 2014-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ public class InTheFutureTest extends ComparableTestBase {
 				.lastOrderTime(FUTURE_DATE_TIME.toLocalDateTime())
 				.build(em);
 		margeSimpson = customer("Marge", "Simpson")
-				.registrationDate(FUTURE_DATE_TIME.getYear(), FUTURE_DATE_TIME.getMonth().getValue() + 2, FUTURE_DATE_TIME.getDayOfMonth())
+				.registrationDate(FUTURE_DATE_TIME.plusMonths(2).getYear(), FUTURE_DATE_TIME.plusMonths(2).getMonth().getValue(), FUTURE_DATE_TIME.plusMonths(2).getDayOfMonth())
 				.nextSpecialOffer(PAST_DATE_TIME)
 				.birthDate(FUTURE_DATE_TIME.toLocalDate())
 				.lastOrderTime(FUTURE_DATE_TIME.toLocalDateTime().plusMonths(2))
