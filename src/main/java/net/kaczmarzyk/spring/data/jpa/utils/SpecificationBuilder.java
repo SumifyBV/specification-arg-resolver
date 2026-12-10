@@ -1,5 +1,5 @@
 /**
- * Copyright 2014-2023 the original author or authors.
+ * Copyright 2014-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 package net.kaczmarzyk.spring.data.jpa.utils;
 
+import net.kaczmarzyk.spring.data.jpa.domain.IgnoreCaseStrategy;
 import net.kaczmarzyk.spring.data.jpa.web.ProcessingContext;
 import net.kaczmarzyk.spring.data.jpa.web.SpecificationFactory;
 import net.kaczmarzyk.spring.data.jpa.web.StandaloneProcessingContext;
@@ -49,12 +50,13 @@ public final class SpecificationBuilder<T extends Specification> {
 	private Map<String, String[]> bodyParams = new HashMap<>();
 
 	private SpecificationBuilder(Class<T> specInterface) {
-		this(specInterface, Locale.getDefault());
+		this(specInterface, Locale.getDefault(), CharEscaper.DISABLED);
 	}
 	
-	private SpecificationBuilder(Class<T> specInterface, Locale defaultLocale) {
+	private SpecificationBuilder(Class<T> specInterface, Locale defaultLocale, CharEscaper charEscaper) {
 		this.specInterface = specInterface;
-		this.specificationFactory = new SpecificationFactory(null, null, defaultLocale);
+		// Use DATABASE_UPPER as default strategy for standalone usage
+		this.specificationFactory = new SpecificationFactory(null, null, defaultLocale, IgnoreCaseStrategy.DATABASE_UPPER, charEscaper);
 	}
 
 	public static <T extends Specification<?>> SpecificationBuilder<T> specification(Class<T> specInterface) {

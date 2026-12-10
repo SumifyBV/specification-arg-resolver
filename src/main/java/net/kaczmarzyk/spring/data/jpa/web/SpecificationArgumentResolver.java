@@ -1,5 +1,5 @@
 /**
- * Copyright 2014-2023 the original author or authors.
+ * Copyright 2014-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,9 +15,8 @@
  */
 package net.kaczmarzyk.spring.data.jpa.web;
 
-import java.lang.annotation.Annotation;
-import java.util.Locale;
-
+import net.kaczmarzyk.spring.data.jpa.utils.CharEscaper;
+import net.kaczmarzyk.spring.data.jpa.domain.IgnoreCaseStrategy;
 import org.springframework.context.support.AbstractApplicationContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.convert.ConversionService;
@@ -27,6 +26,9 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import java.lang.annotation.Annotation;
+import java.util.Locale;
+
 
 /**
  * @author Tomasz Kaczmarzyk
@@ -34,40 +36,86 @@ import org.springframework.web.method.support.ModelAndViewContainer;
  */
 public class SpecificationArgumentResolver implements HandlerMethodArgumentResolver {
 
-	private SpecificationFactory specificationFactory;
+	private static final IgnoreCaseStrategy DEFAULT_IGNORE_CASE_STRATEGY = IgnoreCaseStrategy.DATABASE_UPPER;
+	private static final CharEscaper DEFAULT_CHAR_ESCAPER = CharEscaper.DISABLED;
+
+	private final SpecificationFactory specificationFactory;
 
 	public SpecificationArgumentResolver() {
-		 this(null, null, Locale.getDefault());
+		 this(null, null, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(ConversionService conversionService) {
-		this(conversionService, null, Locale.getDefault());
+		this(conversionService, null, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(ConversionService conversionService, Locale defaultLocale) {
-		this(conversionService, null, defaultLocale);
+		this(conversionService, null, defaultLocale, DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(ConversionService conversionService, AbstractApplicationContext abstractApplicationContext) {
-		this(conversionService, abstractApplicationContext, Locale.getDefault());
+		this(conversionService, abstractApplicationContext, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(Locale defaultLocale) {
-		this(null, null, defaultLocale);
+		this(null, null, defaultLocale, DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(AbstractApplicationContext applicationContext) {
-		this(null, applicationContext);
+		this(null, applicationContext, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(AbstractApplicationContext applicationContext, Locale defaultLocale) {
-		this(null, applicationContext, defaultLocale);
+		this(null, applicationContext, defaultLocale, DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
 	public SpecificationArgumentResolver(ConversionService conversionService, AbstractApplicationContext abstractApplicationContext, Locale defaultLocale) {
-		this.specificationFactory = new SpecificationFactory(conversionService, abstractApplicationContext, defaultLocale);
+		this(conversionService, abstractApplicationContext, defaultLocale, DEFAULT_IGNORE_CASE_STRATEGY, DEFAULT_CHAR_ESCAPER);
 	}
-	
+
+	public SpecificationArgumentResolver(IgnoreCaseStrategy ignoreCaseStrategy) {
+		this(null, null, Locale.getDefault(), ignoreCaseStrategy, DEFAULT_CHAR_ESCAPER);
+	}
+
+	public SpecificationArgumentResolver(ConversionService conversionService, IgnoreCaseStrategy ignoreCaseStrategy) {
+		this(conversionService, null, Locale.getDefault(), ignoreCaseStrategy, DEFAULT_CHAR_ESCAPER);
+	}
+
+	public SpecificationArgumentResolver(AbstractApplicationContext applicationContext, IgnoreCaseStrategy ignoreCaseStrategy) {
+		this(null, applicationContext, Locale.getDefault(), ignoreCaseStrategy, DEFAULT_CHAR_ESCAPER);
+	}
+
+	public SpecificationArgumentResolver(CharEscaper charEscaper) {
+		this(null, null, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, charEscaper);
+	}
+
+	public SpecificationArgumentResolver(ConversionService conversionService, CharEscaper charEscaper) {
+		this(conversionService, null, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, charEscaper);
+	}
+
+	public SpecificationArgumentResolver(AbstractApplicationContext applicationContext, CharEscaper charEscaper) {
+		this(null, applicationContext, Locale.getDefault(), DEFAULT_IGNORE_CASE_STRATEGY, charEscaper);
+	}
+
+	public SpecificationArgumentResolver(Locale defaultLocale, CharEscaper charEscaper) {
+		this(null, null, defaultLocale, DEFAULT_IGNORE_CASE_STRATEGY, charEscaper);
+	}
+
+	public SpecificationArgumentResolver(IgnoreCaseStrategy ignoreCaseStrategy, CharEscaper charEscaper) {
+		this(null, null, Locale.getDefault(), ignoreCaseStrategy, charEscaper);
+	}
+
+	public SpecificationArgumentResolver(ConversionService conversionService, AbstractApplicationContext applicationContext,
+	                                     Locale defaultLocale, IgnoreCaseStrategy ignoreCaseStrategy) {
+		this(conversionService, applicationContext, defaultLocale, ignoreCaseStrategy, DEFAULT_CHAR_ESCAPER);
+	}
+
+	public SpecificationArgumentResolver(ConversionService conversionService, AbstractApplicationContext abstractApplicationContext,
+										 Locale defaultLocale, IgnoreCaseStrategy ignoreCaseStrategy, CharEscaper charEscaper) {
+		IgnoreCaseStrategy effectiveStrategy = ignoreCaseStrategy != null ? ignoreCaseStrategy : DEFAULT_IGNORE_CASE_STRATEGY;
+		CharEscaper effectiveCharEscaper = charEscaper != null ? charEscaper : DEFAULT_CHAR_ESCAPER;
+		this.specificationFactory = new SpecificationFactory(conversionService, abstractApplicationContext, defaultLocale, effectiveStrategy, effectiveCharEscaper);
+	}
 
 	@Override
 	public boolean supportsParameter(MethodParameter parameter) {

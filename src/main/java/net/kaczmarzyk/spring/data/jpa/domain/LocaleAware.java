@@ -1,5 +1,5 @@
 /**
- * Copyright 2014-2023 the original author or authors.
+ * Copyright 2014-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,11 +22,17 @@ import java.util.Locale;
  * after instantiation. Locale is important e.g. when {@code String.toUpperCase} is used
  * (typically in case-insensitive comparisons).</p> 
  * 
+ * @deprecated Use {@link IgnoreCaseStrategy#DATABASE_UPPER} or {@link IgnoreCaseStrategy#DATABASE_LOWER}  instead of relying on application-side
+ *             locale handling. This interface is kept for backward compatibility but will be removed in a future version.
+ * 
  * @author Tomasz Kaczmarzyk
  * 
  * @see EqualIgnoreCase
+ * @see NotEqualIgnoreCase
  * @see LikeIgnoreCase
+ * @see NotLikeIgnoreCase
  */
+@Deprecated
 public interface LocaleAware {
 
 	void setLocale(Locale locale);

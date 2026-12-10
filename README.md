@@ -32,7 +32,9 @@ You can also take a look on working Spring Boot apps that use this library:
    * [Path Variable support](#path-variable-support) -- using uri fragments (resolvable with Spring's `@PathVariable` annotation) in specifications
    * [Json Request Body support](#json-request-body-support) -- using json in request body to get parameters for specification
    * [Type conversions for HTTP parameters](#type-conversions-for-http-parameters) -- information about supported type conversions (i.e. ability to convert HTTP parameters into Java types such as `LocalDateTime`, etc.) and the support of defining custom converters
+   * [Case insensitivity support](#case-insensitive-support) -- information about case-insensitive strategies used for case-insensitive specifications 
    * [Locale support](#locale-support) -- information about `Locale` configuration for case-insensitive matching 
+   * [Character escaping support](#character-escaping-support) -- information about escaping special characters in LIKE-based specifications
    * [SpEL support](#spel-support) -- information about Spring Expression Language support
    * [Swagger support](#swagger-support) -- information about support for generation of swagger documentation
    * [Building specifications outside the web layer](#building-specifications-outside-the-web-layer)
@@ -129,7 +131,9 @@ Usage: `@Spec(path="firstName", spec=Like.class)`.
 
 There are also other variants which apply the wildcard only on the beginning or the ending of the provided value: `StartingWith` and `EndingWith`.
 
-The negated version is available: `NotLike` which executes queries such as `(..) where firstName not like %Homer%`
+The negated version is available: `NotLike` which executes queries such as `(..) where firstName not like %Homer%`.
+
+All `Like`-based specifications support [character escaping](#character-escaping-support).
 
 ### LikeIgnoreCase  ###
 
@@ -139,9 +143,11 @@ Usage: `@Spec(path="firstName", spec=LikeIgnoreCase.class)`.
 
 There are also other variants which apply the wildcard only on the beginning or the ending of the provided value: `StartingWithIgnoreCase` and `EndingWithIgnoreCase`.
 
-Locale settings is important for case-insensitive searches. Please check the [Locale support](#locale-support) section for details.
+Case-insensitive comparisons are performed using the database's `UPPER()` function on both sides of the comparison. The results depend on your database's collation settings. Locale settings is important for case-insensitive searches. Please check the [Locale support](#locale-support) section for details.
 
 A negation for this specification is also available: `NotLikeIgnoreCase`.
+
+All `Like`-based specifications support [character escaping](#character-escaping-support).
 
 ### Equal ###
 
@@ -159,7 +165,7 @@ A negation for this specification is also available: `NotEqual`.
 
 Works as `Equal`, but the query is also case-insensitive, could be used for fields of type: `String`, `Enum`.
 
-Locale settings is important for case-insensitive searches. Please check the [Locale support](#locale-support) section for details.
+Case-insensitive comparisons are performed using the database's `UPPER()` function on both sides of the comparison. The results depend on your database's collation settings. Locale settings is important for case-insensitive searches. Please check the [Locale support](#locale-support) section for details.
 
 A negation for this specification is also available: `NotEqualIgnoreCase`.
 
@@ -182,6 +188,16 @@ or if `paramSeparator` is specified (eg. `@Spec(path="gender", paramSeparator=",
 The default date format used for temporal fields is `yyyy-MM-dd`. It can be overridden with a configuration parameter (see `LessThan` below).
 
 A negation for this specification is also available: `NotIn`.
+
+### InIgnoreCase  ###
+
+Works as `In`, but the query is also case-insensitive.
+
+Usage: `@Spec(path="firstName", spec=InIgnoreCase.class)`.
+
+Case-insensitive comparisons are performed using the database's `UPPER()` function on both sides of the comparison. The results depend on your database's collation settings. Locale settings is important for case-insensitive searches. Please check the [Locale support](#locale-support) section for details.
+
+A negation for this specification is also available: `NotInIgnoreCase`.
 
 ### Null ###
 
@@ -1245,11 +1261,39 @@ public class MyConfig implements WebMvcConfigurer {
 }
 ```
 
+Case Insensitive Support
+--------------
+### In version v3.2.0+
+Starting from v3.2.0, specification-arg-resolver provides configurable strategies for case-insensitive comparisons. The library now uses database functions by default to ensure consistent behavior across different locales and character sets.
+
+You can configure the case-insensitive comparison strategy globally when registering the argument resolver:
+```java
+@Override
+public void addArgumentResolvers(List<HandlerMethodArgumentResolver> argumentResolvers) {
+	// Using DATABASE_UPPER strategy (default and recommended)
+	argumentResolvers.add(new SpecificationArgumentResolver(IgnoreCaseStrategy.DATABASE_UPPER));
+	
+	// Or with DATABASE_LOWER strategy
+	argumentResolvers.add(new SpecificationArgumentResolver(IgnoreCaseStrategy.DATABASE_LOWER));
+}
+```
+
+**Available strategies:**
+
+| Strategy | Description | SQL Example                                    | Default |
+|----------|-------------|------------------------------------------------|---------|
+| `DATABASE_UPPER` | Uses database `UPPER()` function on both sides | `WHERE UPPER(name) = UPPER('John')`            | X       |
+| `DATABASE_LOWER` | Uses database `LOWER()` function on both sides | `WHERE LOWER(name) = LOWER('John')`            |         |
+| `APPLICATION` | **Deprecated** - Converts value in Java, uses `UPPER()` on column | `WHERE UPPER(name) = "JOHN".toUpperCase(locale)` |         |
+
+The results of case-insensitive comparisons depend on your database's collation settings. Ensure your database is configured with the appropriate collation for your use case.
+
+### In version equal to or less `3.1.x`
+
+In versions ≤ 3.1.x, specification-arg-resolver uses locale-based case conversion with the `APPLICATION` strategy behavior.
+
 Locale support
 --------------
-
-Locale is important when using case-insensitive specifications such as `EqualIgnoreCase`. For example, in Turkish, the uppercase form of `i` is `İ` (U+0130, not ASCII) and not `I` (U+0049) as in English.
-
 Specification-arg-resolver uses system-default (`Locale.getDefault()`) locale if no explicit configuration is provided. You can configure custom default locale globally, during argument resolver registration:
   ```java
   @Override
@@ -1259,9 +1303,57 @@ Specification-arg-resolver uses system-default (`Locale.getDefault()`) locale if
   ```
 You can also configure it for each individual specfication definition via `@Spec.config` (this overrides the global default mentioned above):
   ```java
-  @Spec(path = "name", spec = EqualIgnoreCase.class, config = "tr_TR")
+  @Spec(path = "name", spec = EqualIgnoreCase.class, config = "tr_TR");
   ```
 
+Locale config is used for enum conversions (if enum contains local characters) and for case-insentivie specification if `APPLICATION` [case insensitive strategy](#case-insensitive-support) is used
+
+Character escaping support
+--------------
+### In version v3.4.0+
+Specification-arg-resolver allows escaping special characters (such as `%` and `_`) in `LIKE`-based specifications. This ensures that these characters are treated as literals rather than wildcards during database searches.
+
+**By default, character escaping is disabled** (`CharEscaper.DISABLED)`) to maintain the existing behavior.
+
+You can configure the character escaper globally when registering the argument resolver:
+```java
+@Override
+public void addArgumentResolvers(List<HandlerMethodArgumentResolver> argumentResolvers) {
+    // Using backslash as escape char and escaping % and _
+    argumentResolvers.add(new SpecificationArgumentResolver(new CharEscaper('\\', Set.of('%', '_'))));
+}
+```
+
+> **Note:** The library does not provide any preconfigured `CharEscaper` instances due to the diversity of escaping mechanisms across different database systems. For instance:
+> *   In **PostgreSQL**, the default escape character for `LIKE` patterns is a backslash `\` (see [PostgreSQL Documentation](https://www.postgresql.org/docs/current/functions-matching.html#FUNCTIONS-LIKE)).
+> *   In **Microsoft SQL Server**, while it supports the `ESCAPE` clause, it often uses bracket-based syntax (e.g., `[%]`) for literal matching (see [MSSQL Documentation](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/like-transact-sql)).
+>
+> Therefore, it is the user's responsibility to configure the `CharEscaper` appropriately based on the specific database driver and dialect used in their project.
+
+You can also configure escaping for each individual specification definition via `@Spec.config`. The configuration value is a single string where:
+*   The **first character** of the string is the **escape character** (e.g., `\`).
+*   All **subsequent characters** are the **characters to be escaped** (e.g., `%` and `_`).
+
+For standard `LIKE` specifications:
+```java
+// config = "escapeChar" + "charsToEscape..."
+@Spec(path = "name", spec = Like.class, config = "\\%_")
+```
+
+For specifications that are also `LocaleAware` (e.g., `LikeIgnoreCase`), the library supports a multi-slot `config` array to maintain **backward compatibility**. In this case:
+*   The **first element** (`config[0]`) is used for the **Locale**.
+*   The **second element** (`config[1]`) is used for the **escaping configuration**.
+
+```java
+@Spec(path = "name", spec = LikeIgnoreCase.class, config = {"pl_PL", "\\%_"})
+```
+
+To explicitly disable escaping for a specific definition even if a global default is present, use an empty string as the configuration value:
+```java
+@Spec(path = "name", spec = Like.class, config = "")
+```
+
+The character escaping is supported by `Like`, `StartingWith`, `EndingWith`, `NotLike` and their `IgnoreCase` variants.
 
 SpEL support
 ------------
@@ -1349,6 +1441,18 @@ To build specification outside the web-layer the `SpecificationBuilder` should b
 
   The builder exposes a method `withArg(<argName>, <values...>)` which allows defining a fallback value. It is recommended to use it unless you really know what you are doing.
 
+Spring Boot Devtools support
+-----------------------------
+
+If you use  [Spring Boot Devtools](https://docs.spring.io/spring-boot/docs/current/reference/html/using.html#using.devtools) in your development environment, and you use interfaces that extend `Specification<T>` to define the specifications,
+you must include the specification arg resolver in `src/main/resources/META-INF/spring-devtools.properties`
+([customizing the classload](https://docs.spring.io/spring-boot/docs/current/reference/html/using.html#using.devtools.restart.customizing-the-classload)).
+```properties
+restart.include.specifications=/specification-arg-resolver-[\\w-]+
+```
+This adds specification arg resolver to the [RestartClassLoader](https://docs.spring.io/spring-boot/docs/current/api/org/springframework/boot/devtools/restart/classloader/RestartClassLoader.html) along with the local classes.
+Otherwise, it will be in the standard class loader and the (local) specification interface will not be visible for the `EnhancerUtil` in specification arg resolver. This will result in a  `java.lang.IllegalArgumentException: com.example.app.MySpecification referenced from a method is not visible from class loader`.
+
 Compatibility notes
 -------------------
 
@@ -1372,7 +1476,7 @@ Specification argument resolver is available in the Maven Central:
 <dependency>
     <groupId>net.kaczmarzyk</groupId>
     <artifactId>specification-arg-resolver</artifactId>
-    <version>3.1.0</version>
+    <version>3.2.1</version>
 </dependency>
 ```
 
